@@ -1,0 +1,151 @@
+{
+  "name": "Receipt & Invoice Extractor",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Receipt Scanner",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "receipt",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".jpg,.jpeg,.png,.webp",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1b78cd88-e3ee-4c0d-bd83-be846dabd446",
+      "name": "On form submission",
+      "webhookId": "7ee9bbce-4e77-47bd-8b2d-38abfc5cf173"
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "receipt",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "5a770086-3f09-4827-af6b-994754ff0fa6",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"qwen2.5vl:3b\",\n  \"stream\": false,\n  \"format\": \"json\",\n  \"images\": [\"{{ $json.data }}\"],\n  \"prompt\": \"Read this receipt or invoice and return ONLY valid JSON with these exact keys:\\n- \\\"store\\\": string (store/vendor name)\\n- \\\"date\\\": string (YYYY-MM-DD if visible, else empty string)\\n- \\\"total\\\": number (final total amount)\\n- \\\"currency\\\": string (e.g. PHP, USD)\\n- \\\"category\\\": one of [\\\"food\\\", \\\"supplies\\\", \\\"transport\\\", \\\"utilities\\\", \\\"other\\\"]\\n- \\\"items\\\": array of strings (short summary of items bought)\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "id": "cb8d7f73-db5d-4252-8683-6bace81ca682",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = JSON.parse($input.first().json.response);\n\nreturn [{\n  json: {\n    store: raw.store || \"Unknown\",\n    date: raw.date || \"\",\n    total: Number(raw.total) || 0,\n    currency: raw.currency || \"PHP\",\n    category: raw.category || \"other\",\n    items: Array.isArray(raw.items) ? raw.items.join(\", \") : \"\"\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "cd479e4a-6bc0-414c-802e-9d9a6a0d9cff",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "options": {
+          "fileName": "receipt_export.csv"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "51ddf47d-d7d4-4690-b4eb-2650819bd694",
+      "name": "Convert to File"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "34563728-9a32-4346-b023-ae8dee05ed18",
+  "meta": {
+    "instanceId": "9f350f1d54faae5bb15b48c5ea95c33a427c5dd3b413c1489b11d50f1ada0647"
+  },
+  "nodeGroups": [],
+  "id": "XrbuGpPU2tUXBOtP",
+  "tags": []
+}
