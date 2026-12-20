@@ -1,0 +1,176 @@
+{
+  "name": "Smart Note Tagger - Ollama",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"qwen2.5-coder:7b\",\n  \"prompt\": \"Extract task, category, and urgency from this note. Respond strictly in JSON with keys task, category, urgency. Note: {{ $json.body.raw_note }}\",\n  \"format\": \"json\",\n  \"stream\": false\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        432,
+        0
+      ],
+      "id": "71457a14-4b86-499c-aab3-e628b28dbff0",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const parsed = JSON.parse($input.first().json.response);\nreturn [{ json: parsed }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        0
+      ],
+      "id": "45121f8e-91ce-4cd9-bc75-8272f312ef3a",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "66a4b998-de97-48f9-b421-40cfc4edac78",
+              "leftValue": "={{ $json.urgency.toLowerCase() }}\n",
+              "rightValue": "urgent",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "9eeaff4e-9815-4688-ba6e-88739d25e155",
+              "leftValue": "={{ $json.urgency.toLowerCase() }}",
+              "rightValue": "high",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        880,
+        0
+      ],
+      "id": "edaeed8e-ee77-479b-8790-c717e2b24c3e",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "5651690611",
+        "text": "=🚨 URGENT TASK DETECTED\nTask: {{ $json.task }}\nCategory: {{ $json.category }}\nUrgency: {{ $json.urgency }}\n",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1104,
+        -96
+      ],
+      "id": "bacdc7d2-b059-4fe7-b840-2aea505e9867",
+      "name": "Send a text message",
+      "webhookId": "75c5baa4-f8c5-4a7d-b967-ca66273b5008",
+      "credentials": {
+        "telegramApi": {
+          "id": "SOPooP8iPFhwonHq",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "note-triage",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        160,
+        0
+      ],
+      "id": "d9953f45-a35d-4730-b837-33c1dfdd3b04",
+      "name": "Webhook",
+      "webhookId": "a401055c-8aec-4d28-963c-bd5542fb0cee"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0346061d-54ed-4c63-a1d6-65781c70ad87",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9f350f1d54faae5bb15b48c5ea95c33a427c5dd3b413c1489b11d50f1ada0647"
+  },
+  "nodeGroups": [],
+  "id": "DayV6VpoYzrr9EJY",
+  "tags": []
+}
