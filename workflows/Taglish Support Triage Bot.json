@@ -1,0 +1,203 @@
+{
+  "name": "Taglish Support Triage Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gemma4:12b\",\n  \"stream\": false,\n  \"format\": \"json\",\n  \"prompt\": \"You are a Filipino e-commerce customer support triage AI. Read the customer message (which may be in English, Tagalog, or Taglish) and return ONLY valid JSON with these exact keys:\\n- \\\"category\\\": one of [\\\"order_status\\\", \\\"complaint\\\", \\\"refund\\\", \\\"inquiry\\\", \\\"other\\\"]\\n- \\\"language\\\": one of [\\\"English\\\", \\\"Tagalog\\\", \\\"Taglish\\\"]\\n- \\\"confidence\\\": number from 0 to 100\\n- \\\"needs_human\\\": boolean (true if refund, angry complaint, or confidence < 75)\\n- \\\"draft_reply\\\": a polite, helpful reply written in the SAME language/tone as the customer\\n\\nCustomer message: {{ $json.message.text }}\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        432,
+        0
+      ],
+      "id": "c33c618a-335b-446b-b9af-b8888e057cb8",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = JSON.parse($input.first().json.response);\nconst chatId = $('Telegram Trigger').first().json.message.chat.id;\nconst originalText = $('Telegram Trigger').first().json.message.text;\n\nreturn [{\n  json: {\n    chat_id: chatId,\n    original_text: originalText,\n    category: raw.category,\n    language: raw.language,\n    confidence: raw.confidence,\n    needs_human: raw.needs_human,\n    draft_reply: raw.draft_reply\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        0
+      ],
+      "id": "93b5ef6f-83de-4c66-9dd7-2cd8b47194b8",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "66a4b998-de97-48f9-b421-40cfc4edac78",
+              "leftValue": "={{ $json.needs_human }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        880,
+        0
+      ],
+      "id": "390bc0fc-e16d-4592-9b0a-ee7fdcc11142",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "5651690611",
+        "text": "=🚨 HUMAN ESCALATION NEEDED\nCategory: {{ $json.category }} ({{ $json.confidence }}% confidence)\nLanguage: {{ $json.language }}\nCustomer: {{ $json.original_text }}\n\nSuggested Draft:\n{{ $json.draft_reply }}\n",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1104,
+        -96
+      ],
+      "id": "bedc3bf8-1275-4a6f-9f24-2237dc184df9",
+      "name": "Send a text message",
+      "webhookId": "06ec3a9b-07a8-4577-bdd5-5f42f70e6091",
+      "credentials": {
+        "telegramApi": {
+          "id": "SOPooP8iPFhwonHq",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        176,
+        0
+      ],
+      "id": "c1eaa02d-1356-4fd2-98ec-2aa099752cd2",
+      "name": "Telegram Trigger",
+      "webhookId": "54564c43-3527-46b6-ae09-6f1ae797b8d9",
+      "credentials": {
+        "telegramApi": {
+          "id": "SOPooP8iPFhwonHq",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "5651690611",
+        "text": "={{ $json.draft_reply }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1104,
+        96
+      ],
+      "id": "5ad18565-f9b0-455b-b647-e2da62bdf189",
+      "name": "Send a text message1",
+      "webhookId": "bb6627cb-0a6a-4b01-8912-416ca43cefed",
+      "credentials": {
+        "telegramApi": {
+          "id": "SOPooP8iPFhwonHq",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5d7cfccc-8692-40fa-a3eb-f398d96fa170",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9f350f1d54faae5bb15b48c5ea95c33a427c5dd3b413c1489b11d50f1ada0647"
+  },
+  "nodeGroups": [],
+  "id": "n6PdkWBd0TkBDsCc",
+  "tags": []
+}
